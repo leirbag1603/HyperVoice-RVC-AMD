@@ -1,0 +1,20 @@
+[project]
+name = "hypervoice-rvc"
+version = "1.0.0"
+description = "Ultra-low-latency GPU-accelerated RVC voice modulator for Windows"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "scipy",
+    "sounddevice",
+    "faiss-cpu",
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "python-multipart",
+    "websockets",
+    "torchfcpe",
+    "onnxruntime-gpu",
+    "nvidia-ml-py",
+    "pynput",
+]

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HyperVoice RVC — AMD DirectML + CPU Edition</title>
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">HV</div>
+        <div>
+          <h1>HyperVoice RVC <span class="badge-rtx mode-dml" id="badge-engine">AMD DirectML</span></h1>
+          <p class="subtitle">Motor híbrido DirectML GPU + CPU • Optimizado para AMD RX 570 4GB+ • Cero deriva de latencia</p>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <div class="pill" id="pill-gpu">
+          <span class="dot dot-ok" id="dot-gpu"></span>
+          <span id="gpu-text">Detectando GPU/CPU...</span>
+        </div>
+        <div class="pill" id="pill-os" title="Windows 11 EcoQoS desactivado y prioridad alta">
+          <span class="dot dot-ok"></span>
+          <span id="os-text">Anti-Throttle</span>
+        </div>
+        <div class="pill pill-latency">
+          <span>Latencia Total:</span>
+          <strong id="latency-text">-- ms</strong>
+        </div>
+        <div class="pill" title="Cortes automaticos del techo de latencia (si se acumula audio viejo)">
+          <span>Auto-Drop:</span>
+          <strong id="drops-text">0</strong>
+        </div>
+      </div>
+
+      <div class="transport">
+        <button class="btn btn-primary btn-lg" id="btn-start">▶ Iniciar</button>
+        <button class="btn btn-ghost" id="btn-passthrough" title="Ctrl+Alt+V">Voz Original</button>
+        <button class="btn btn-ghost" id="btn-mute" title="Ctrl+Alt+M">Silenciar</button>
+        <button class="btn btn-warn" id="btn-flush" title="Ctrl+Alt+R">Limpiar Buffer</button>
+      </div>
+    </header>
+
+    <div id="error-banner" class="error-banner hidden"></div>
+
+    <!-- MAIN GRID -->
+    <main class="main-grid">
+      <!-- LEFT COLUMN: PRESETS & VOICE MODELS -->
+      <section class="col-left">
+        <div class="card">
+          <div class="card-head">
+            <h2>Perfiles de Rendimiento</h2>
+            <span class="hint" id="hw-profile-hint">Detectando hardware...</span>
+          </div>
+          <div class="presets-row" id="presets-container"></div>
+        </div>
+
+        <div class="card models-card">
+          <div class="card-head">
+            <h2>Modelos de Voz (<span id="slot-count">0</span>)</h2>
+            <div class="models-actions">
+              <input type="search" id="model-search" placeholder="Buscar voz..." />
+              <button class="btn btn-fav-filter" id="btn-filter-fav" title="Mostrar solo voces favoritas">★ <span id="fav-count">0</span></button>
+              <button class="btn btn-secondary" id="btn-open-upload">+ Importar .pth</button>
+            </div>
+          </div>
+          <div class="models-grid" id="models-grid"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: TELEMETRY, VOICE TUNING, AUDIO/ENGINE -->
+      <section class="col-right">
+        <!-- LIVE TELEMETRY & METERS -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Telemetría en Tiempo Real</h2>
+            <span class="gate-badge" id="gate-badge">GATE: REPOSO (0% GPU)</span>
+          </div>
+
+          <div class="meters-block">
+            <div class="meter-row">
+              <div class="meter-label">
+                <span>Entrada (Mic)</span>
+                <span id="in-db-val">-90 dB</span>
+              </div>
+              <div class="meter-track">
+                <div class="meter-fill meter-in" id="in-meter"></div>
+                <div class="gate-marker" id="gate-marker" title="Umbral Noise Gate"></div>
+              </div>
+            </div>
+
+            <div class="meter-row">
+              <div class="meter-label">
+                <span>Salida (Modulada)</span>
+                <span id="out-db-val">-90 dB</span>
+              </div>
+              <div class="meter-track">
+                <div class="meter-fill meter-out" id="out-meter"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="perf-row">
+            <canvas id="perf-canvas" width="380" height="72"></canvas>
+            <div class="perf-stats">
+              <div><span>Inferencia:</span> <strong id="infer-ms">0.0 ms</strong></div>
+              <div><span>Presupuesto:</span> <strong id="budget-pct">0%</strong></div>
+              <div><span>Cola In / Out:</span> <strong id="buf-fill">0 / 0 ms</strong></div>
+            </div>
+          </div>
+
+          <div class="stages-grid">
+            <div class="stage"><span>HuBERT</span><strong id="st-hubert">0 ms</strong></div>
+            <div class="stage"><span>Pitch</span><strong id="st-pitch">0 ms</strong></div>
+            <div class="stage"><span>Index CPU</span><strong id="st-index">0 ms</strong></div>
+            <div class="stage"><span>RVC</span><strong id="st-rvc">0 ms</strong></div>
+            <div class="stage"><span>SOLA</span><strong id="st-sola">0 ms</strong></div>
+          </div>
+        </div>
+
+        <!-- VOICE TUNING -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Ajuste de Voz Activa</h2>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="active-name" id="active-slot-name">--</span>
+              <button class="btn btn-xs btn-fav-active" id="btn-fav-active" title="Añadir o quitar la voz activa de favoritos">☆ Favorita</button>
+              <button class="btn btn-xs btn-secondary" id="btn-reset-voice" title="Restaurar parámetros limpios recomendados">↺ Óptimo</button>
+            </div>
+          </div>
+
+          <div class="controls-grid">
+            <div class="control">
+              <div class="ctrl-head"><label title="Sube (+12) para voces femeninas desde voz grave, 0 si tu tono ya coincide">Tono (Pitch)</label><span id="val-pitch">0 st</span></div>
+              <input type="range" id="rng-pitch" min="-24" max="24" step="1" value="0" />
+            </div>
+
+            <div class="control">
+              <div class="ctrl-head"><label title="Cuánto timbre del archivo .index aplica (0.50 a 0.80 suena natural)">Similitud (.index GPU)</label><span id="val-index">0.00</span></div>
+              <input type="range" id="rng-index" min="0" max="1" step="0.05" value="0" />
+            </div>
+
+            <div class="control">
+              <div class="ctrl-head"><label title="0.33 a 0.50 recomendado para consonantes claras sin aire raro">Protección Consonantes</label><span id="val-protect">0.33</span></div>
+              <input type="range" id="rng-protect" min="0" max="0.5" step="0.01" value="0.33" />
+            </div>
+
+            <div class="control">
+              <div class="ctrl-head"><label title="1.00 = voz RVC pura (recomendado). Valores bajos imitan el volumen exacto del mic">Dinámica (RMS Mix)</label><span id="val-rms">1.00</span></div>
+              <input type="range" id="rng-rms" min="0" max="1" step="0.05" value="1.00" />
+            </div>
+
+            <div class="control">
+              <div class="ctrl-head"><label title="0.0 = natural. Positivo = timbre más fino/juvenil, negativo = más grueso">Formantes (Timbre)</label><span id="val-formant">0.0 st</span></div>
+              <input type="range" id="rng-formant" min="-4" max="4" step="0.2" value="0" />
+            </div>
+
+            <div class="control">
+              <div class="ctrl-head"><label title="Pon la raya roja apenas por encima del ruido cuando estás callado (-42 a -36 dB)">Noise Gate (Silencio = 0% GPU)</label><span id="val-gate">-40 dB</span></div>
+              <input type="range" id="rng-gate" min="-70" max="-15" step="1" value="-40" />
+            </div>
+
+            <div class="control">
+              <div class="ctrl-head"><label title="0 dB normal. Sube solo si tu barra de Entrada queda muy baja al hablar">Ganancia Entrada</label><span id="val-ingain">0 dB</span></div>
+              <input type="range" id="rng-ingain" min="-12" max="24" step="0.5" value="0" />
+            </div>
+
+            <div class="control">
+              <div class="ctrl-head"><label title="Volumen final hacia Discord / Virtual Cable">Ganancia Salida</label><span id="val-outgain">0 dB</span></div>
+              <input type="range" id="rng-outgain" min="-12" max="18" step="0.5" value="0" />
+            </div>
+          </div>
+
+          <div class="toggles-row">
+            <label class="select-inline">
+              <span>Motor Cómputo:</span>
+              <select id="sel-compute-mode">
+                <option value="auto">Automático (Recomendado)</option>
+                <option value="directml">GPU AMD / DirectML (Híbrido)</option>
+                <option value="cuda">GPU NVIDIA (CUDA)</option>
+                <option value="cpu">Solo CPU (Modo Ligero)</option>
+              </select>
+            </label>
+            <label class="select-inline">
+              <span>Motor Pitch:</span>
+              <select id="sel-pitch-engine">
+                <option value="rmvpe">RMVPE (Máx. Calidad)</option>
+                <option value="fcpe">FCPE (Ultra-Rápido / CPU)</option>
+              </select>
+            </label>
+            <label class="chk"><input type="checkbox" id="chk-cpu-skip-idx" /> Ahorro CPU (omitir .index)</label>
+            <label class="chk"><input type="checkbox" id="chk-hp" /> High-Pass 80Hz</label>
+            <label class="chk"><input type="checkbox" id="chk-limiter" /> Limitador Anti-Clip</label>
+          </div>
+          <div class="hint" style="margin-top:8px;line-height:1.45;">
+            <b>Guía rápida:</b> Deja <b>RMS Mix en 1.00</b>, <b>Formantes en 0.0</b> y <b>Protección en 0.33–0.50</b>. Ajusta solo <b>Noise Gate</b> (raya roja justo arriba de tu ruido de fondo), <b>Tono (Pitch)</b> y activa <b>Monitor</b> con tus auriculares si quieres escucharte al probar.
+          </div>
+        </div>
+
+        <!-- AUDIO & ENGINE SETTINGS -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Audio Nativo &amp; Techo de Latencia</h2>
+            <button class="btn btn-xs btn-secondary" id="btn-refresh-dev">↻ Dispositivos</button>
+          </div>
+
+          <div class="form-grid">
+            <label>
+              <span>API de Audio (WASAPI recomendado)</span>
+              <select id="sel-host-api"></select>
+            </label>
+            <label>
+              <span>Micrófono (Entrada)</span>
+              <select id="sel-input-dev"></select>
+            </label>
+            <label>
+              <span>Cable Virtual / Salida</span>
+              <select id="sel-output-dev"></select>
+            </label>
+            <label>
+              <span>Monitor (Escucharte a ti mismo)</span>
+              <select id="sel-monitor-dev"></select>
+            </label>
+          </div>
+
+          <div class="controls-grid" style="margin-top: 10px;">
+            <div class="control">
+              <div class="ctrl-head"><label>Bloque (Chunk)</label><span id="val-block">160 ms</span></div>
+              <input type="range" id="rng-block" min="60" max="350" step="10" value="160" />
+            </div>
+            <div class="control">
+              <div class="ctrl-head"><label>Contexto Extra</label><span id="val-extra">650 ms</span></div>
+              <input type="range" id="rng-extra" min="250" max="1500" step="50" value="650" />
+            </div>
+            <div class="control">
+              <div class="ctrl-head"><label>Crossfade SOLA</label><span id="val-crossfade">40 ms</span></div>
+              <input type="range" id="rng-crossfade" min="20" max="80" step="5" value="40" />
+            </div>
+            <div class="control">
+              <div class="ctrl-head"><label>Techo Máx. Cola</label><span id="val-ceiling">1.5x</span></div>
+              <input type="range" id="rng-ceiling" min="1.1" max="3.0" step="0.1" value="1.5" />
+            </div>
+          </div>
+
+          <div class="hotkeys-bar">
+            <span>Atajos globales:</span>
+            <code>Ctrl+Alt+V</code> Voz Original •
+            <code>Ctrl+Alt+M</code> Mute •
+            <code>Ctrl+Alt+R</code> Limpiar Buffer •
+            <code>Ctrl+Alt+1..4</code> Voces rápidas
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- UPLOAD MODAL -->
+  <div id="upload-modal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Importar Nuevo Modelo RVC</h3>
+      <form id="upload-form">
+        <label>Nombre de la voz
+          <input type="text" name="name" required placeholder="Ej: Mi Voz Custom" />
+        </label>
+        <label>Archivo de modelo (.pth o .onnx)
+          <input type="file" name="model_file" accept=".pth,.onnx" required />
+        </label>
+        <label>Archivo de índice (.index, opcional)
+          <input type="file" name="index_file" accept=".index" />
+        </label>
+        <label>Imagen / Avatar (opcional)
+          <input type="file" name="icon_file" accept="image/*" />
+        </label>
+        <div class="form-row-2">
+          <label>Pitch inicial (st)
+            <input type="number" name="pitch_shift" value="0" min="-24" max="24" />
+          </label>
+          <label>Index ratio (0..1)
+            <input type="number" name="index_ratio" value="0.5" min="0" max="1" step="0.05" />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-upload">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Importar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=4"></script>
+</body>
+</html>

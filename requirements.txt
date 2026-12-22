@@ -1,0 +1,13 @@
+# Core runtime dependencies (PyTorch CPU wheel + onnxruntime-directml installed by install.bat)
+numpy
+scipy
+sounddevice
+faiss-cpu
+onnx
+fastapi
+uvicorn[standard]
+pydantic
+python-multipart
+websockets
+torchfcpe
+pynput

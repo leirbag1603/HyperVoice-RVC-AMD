@@ -1,0 +1,45 @@
+# Virtual environment, portable tools & caches
+.venv/
+.tools/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Personal settings, favorites & local voice library (NEVER commit)
+config.json
+slot_overrides.json
+models/
+assets/modules/
+
+# Model weights & audio/video artifacts
+*.pth
+*.index
+*.onnx
+*.onnx.data
+*.pt
+*.bin
+*.npy
+*.part
+*.zip
+*.mp4
+*.mkv
+*.mov
+*.wav
+*.mp3
+*.flac
+*.m4a
+.dml_cache/
+onnx_cache/
+
+# Local tutorial production workspace
+tutorial_video/
+tutorial_export/
+
+# OS / IDE clutter
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.log
