@@ -27,7 +27,7 @@ Los archivos `.pth` que importes se **convierten y cachean automáticamente** a 
    - Descarga el modelo base `HuBERT`.
    - Te ofrece instalar el **VB-Audio Virtual Cable** oficial si aún no lo tienes.
    - Crea el acceso directo **`HyperVoice RVC AMD`** en tu Escritorio.
-3. *(Opcional)* Si te compartieron **`Voces_Favoritas_Amigo.zip`**, descomprímelo **dentro de la carpeta principal** del programa (donde está `launch.bat`), dejando `models\` y `slot_overrides.json` en la raíz.
+3. *(Opcional)* Importa tus modelos de voz `.pth` (y su `.index` opcional) pulsando **`+ Importar .pth`** dentro de la interfaz.
 
 ---
 

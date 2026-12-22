@@ -210,9 +210,8 @@ try {
     Write-Host "  -> [OK] Acceso directo creado: $lnk" -ForegroundColor Green
 
     Write-Header "Instalacion completada con exito!"
-    Write-Host "  1. Si te pasaron 'Voces_Favoritas_Amigo.zip', descomprimelo DENTRO de:" -ForegroundColor White
-    Write-Host "     $Root" -ForegroundColor Yellow
-    Write-Host "  2. Abre el acceso directo 'HyperVoice RVC AMD' en tu Escritorio." -ForegroundColor White
+    Write-Host "  1. Abre el acceso directo 'HyperVoice RVC AMD' en tu Escritorio." -ForegroundColor White
+    Write-Host "  2. Importa tus voces (.pth / .index) desde '+ Importar .pth'." -ForegroundColor White
     Write-Host "  3. La primera vez que elijas cada voz (.pth), la convertira a ONNX para" -ForegroundColor Gray
     Write-Host "     tu grafica AMD y la guardara en cache (.dml_cache). Luego cargara al instante!" -ForegroundColor Gray
     Write-Host ""
